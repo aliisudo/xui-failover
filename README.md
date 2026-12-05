@@ -180,3 +180,13 @@ systemd/                   دو سرویس: نگهبان و رابط
 install.sh / uninstall.sh  نصب و حذف
 tests/                     آزمون‌های خودکار
 ```
+
+
+---
+
+## درباره‌ی سازنده
+
+**علی سودو** — فعال در هوش مصنوعی، شبکه و عبور از فیلترینگ.
+معرفی کامل: [PROFILE.md](PROFILE.md)
+
+تلگرام [@ali_sudo_of](https://t.me/ali_sudo_of) · اینستاگرام [@ali_sudo](https://instagram.com/ali_sudo)
