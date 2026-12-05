@@ -992,25 +992,55 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self._body()
         primary = str(body.get("primary", "")).strip()
         backup = str(body.get("backup", "")).strip()
-        mode = str(body.get("mode", "remap"))
         if not primary or not backup:
             raise ApiError("تگ اصلی و زاپاس لازم است", 422)
         if primary == backup:
             raise ApiError("تگ اصلی و زاپاس نباید یکی باشند", 422)
-        if mode not in ("remap", "body"):
-            raise ApiError("روش سوییچ نامعتبر است", 422)
-        vals = XF.load_values(self._cfg())
+        cfg = self._cfg()
+        old = cfg.pairs()
+        old_tags = {t for p in old for t in p}
+        vals = XF.load_values(cfg)
         vals["failover"]["primary"] = primary
         vals["failover"]["backup"] = backup
-        vals["failover"]["switch_mode"] = mode
+        vals["failover"]["switch_mode"] = "remap"
         clean, errors = XF.validate_values(vals)
         if errors:
             raise ApiError("؛ ".join(errors), 422)
-        extra = XF.load_extra(self._cfg())
+        extra = XF.load_extra(cfg)
         XF.atomic_write(self.config_path, XF.render_config_text(clean, extra), 0o600)
         TPL_CACHE.update({"t": 0.0, "data": None})
-        return self._json({"ok": True})
 
+        # همین حالا روی پنل هم ست کن: هر قانونی که به اوت‌باندهای قبلی/زاپاس اشاره می‌کند → اصلی تازه
+        msg = "ذخیره شد"
+        changed = 0
+        try:
+            src, tpl, api, _lbl = self._panel_template(force=True)
+            if tpl is None or api is None:
+                return self._json({"ok": True, "changed": 0,
+                                   "message": "ذخیره شد؛ پنل در دسترس نبود و روی آن اعمال نشد"})
+            tpl = copy.deepcopy(tpl)
+            targets = {t for t in (old_tags | {backup}) if t and t != primary}
+            mapping = [(t, primary) for t in targets]
+            changed = XF.remap(tpl, mapping, cfg) if mapping else 0
+            ok, vmsg = XF.validate_template(tpl, cfg.s("panel", "xray_bin", ""), XF.LOG)
+            if not ok:
+                return self._json({"ok": True, "changed": 0,
+                                   "message": "ذخیره شد؛ ولی قالب پنل معتبر نبود و اعمال نشد: " + vmsg[:200]})
+            if changed:
+                text = json.dumps(tpl, ensure_ascii=False, indent=2)
+                if api.save_template(text):
+                    api.restart_xray()
+                    TPL_CACHE.update({"t": 0.0, "data": None})
+                    msg = f"ذخیره شد و {changed} قانون روی پنل به «{primary}» ست شد"
+                else:
+                    msg = "ذخیره شد؛ ولی نوشتن روی پنل ناموفق بود"
+            else:
+                msg = "ذخیره شد؛ قانونی روی پنل نبود که عوض شود"
+        except Exception as e:
+            msg = f"ذخیره شد؛ ولی اعمال روی پنل انجام نشد: {e}"
+        return self._json({"ok": True, "changed": changed, "message": msg})
+
+    # ---------------- قالب ایکس‌ری: از پنل یا دیتابیس ----------------
     def _log(self) -> dict:
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         lines = min(2000, max(20, int((q.get("lines") or ["300"])[0])))

@@ -36,6 +36,11 @@ async function api(method, path, body) {
   return data;
 }
 
+window.addEventListener("unhandledrejection", (e) => {
+  const m = (e.reason && e.reason.message) || "خطای غیرمنتظره";
+  toast(m, "bad");
+});
+
 function toast(msg, kind) {
   const el = document.createElement("div");
   el.className = "toast " + (kind || "");
@@ -549,11 +554,11 @@ $("#ob-ping-all").addEventListener("click", async () => {
 
 $("#ob-save").addEventListener("click", async () => {
   try {
-    await api("POST", "/api/outbounds", {
+    const r = await api("POST", "/api/outbounds", {
       primary: $("#ob-primary").value,
       backup: $("#ob-backup").value,
     });
-    toast("ذخیره شد", "ok");
+    toast(r.message || "ذخیره شد", r.changed ? "ok" : "ok");
     await loadStatus();
     await loadOutbounds();
   } catch (e) { toast(e.message, "bad"); }

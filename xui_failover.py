@@ -1324,10 +1324,13 @@ class Engine:
     def _save_state(self) -> None:
         if self.dry:
             return
-        os.makedirs(self.state_dir, exist_ok=True)
-        state = dict(self.state)
-        state["updated"] = now_str()
-        atomic_write(self.state_path, json.dumps(state, ensure_ascii=False, indent=2))
+        try:
+            os.makedirs(self.state_dir, exist_ok=True)
+            state = dict(self.state)
+            state["updated"] = now_str()
+            atomic_write(self.state_path, json.dumps(state, ensure_ascii=False, indent=2))
+        except Exception as e:
+            self.log.warning("ذخیره‌ی وضعیت نشد (ادامه می‌دهیم): %s", e)
 
     # ---------------- قالب ----------------
     def load_template(self) -> dict | None:
@@ -1788,10 +1791,13 @@ class RemoteEngine:
                 "last_switch": None, "fail_since": None, "history": []}
 
     def _save_state(self) -> None:
-        os.makedirs(self.state_dir, exist_ok=True)
-        st = dict(self.state)
-        st["updated"] = now_str()
-        atomic_write(self.state_path, json.dumps(st, ensure_ascii=False, indent=2))
+        try:
+            os.makedirs(self.state_dir, exist_ok=True)
+            st = dict(self.state)
+            st["updated"] = now_str()
+            atomic_write(self.state_path, json.dumps(st, ensure_ascii=False, indent=2))
+        except Exception as e:
+            self.log.warning("ذخیره‌ی وضعیت نشد (ادامه می‌دهیم): %s", e)
 
     def _record(self, ok: bool, ms: float, path: str) -> None:
         hist = self.state.setdefault("history", [])

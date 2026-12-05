@@ -68,7 +68,7 @@ class FakePanel(BaseHTTPRequestHandler):
                 FakePanel.template = json.loads(txt)
             self._j({"success": True})
         elif path.endswith("/panel/xray/testOutbound"):
-            self._j({"success": True, "obj": 123})
+            self._j({"success": True, "msg": "", "obj": {"success": True, "delay": 123, "statusCode": 204}})
         else:
             self._j({"success": True})
 
@@ -130,6 +130,8 @@ session_hours = 8
 """)
 
     FakePanel.template = json.loads(json.dumps(RT.TEMPLATE))
+    FakePanel.template["routing"]["rules"].append(
+        {"type": "field", "inboundTag": ["in-1"], "outboundTag": "out-backup"})
     panel = ThreadingHTTPServer(("127.0.0.1", PANEL_PORT), FakePanel)
     threading.Thread(target=panel.serve_forever, daemon=True).start()
 
@@ -222,6 +224,9 @@ session_hours = 8
         code, r = c.req("POST", "/api/outbounds",
                         {"primary": "out-primary", "backup": "out-backup", "mode": "remap"})
         check("ذخیره‌ی انتخاب اوت‌باند", code == 200 and r.get("ok"), (code, r))
+        check("ذخیره پیام روشن برمی‌گرداند", bool(r.get("message")), r)
+        rules = [x.get("outboundTag") for x in FakePanel.template["routing"]["rules"]]
+        check("انتخاب اصلی روی پنل هم ست شد", "out-primary" in rules, rules)
 
         code, r = c.req("POST", "/api/action", {"action": "probe"})
         check("اقدام آزمایش مسیر", code == 200 and "output" in r, (code, r))
