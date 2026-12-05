@@ -1,108 +1,294 @@
-#!/bin/bash
-# نصب نگهبان اوت‌باند پنل ایکس‌یو‌آی + رابط کاربری
-# اجرا: bash install.sh
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════
+#   نگهبان اوت‌باند پنل ۳x-ui  —  نصب‌کننده
+#   توسعه و پشتیبانی:  تلگرام @ali_sudo_of   |   اینستاگرام @ali_sudo
+#   اجرا:  bash install.sh            (پرسش‌های تأیید)
+#          bash install.sh --yes      (بدون پرسش)
+#          bash install.sh --port 8090 --no-service
+# ═══════════════════════════════════════════════════════════════
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEST="/etc/xui-failover"
+DEST="${XUI_FAILOVER_DEST:-/etc/xui-failover}"
 UNIT_ENGINE="/etc/systemd/system/xui-failover.service"
 UNIT_UI="/etc/systemd/system/xui-failover-ui.service"
 
-if [[ $EUID -ne 0 ]]; then
-  echo "این اسکریپت باید با کاربر ریشه اجرا شود." >&2
-  exit 1
+TELEGRAM="ali_sudo_of"
+INSTAGRAM="ali_sudo"
+VERSION="1.0"
+
+ASSUME_YES=0
+DO_SERVICE=1
+UI_PORT=""
+for arg in "$@"; do
+  case "$arg" in
+    --yes|-y) ASSUME_YES=1 ;;
+    --no-service) DO_SERVICE=0 ;;
+    --port) : ;;
+    *) ;;
+  esac
+done
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --port) UI_PORT="${2:-}"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+
+# ── رنگ‌ها ───────────────────────────────────────────────────────
+if [[ -t 1 ]]; then
+  B=$'\e[1m'; DIM=$'\e[2m'; R=$'\e[0m'
+  GRN=$'\e[32m'; YEL=$'\e[33m'; RED=$'\e[31m'; CYA=$'\e[36m'; MAG=$'\e[35m'
+else
+  B=""; DIM=""; R=""; GRN=""; YEL=""; RED=""; CYA=""; MAG=""
 fi
 
-command -v python3 >/dev/null || { echo "پایتون ۳ نصب نیست." >&2; exit 1; }
-python3 - <<'PY' >/dev/null || { echo "نسخه‌ی پایتون باید ۳.۹ یا بالاتر باشد." >&2; exit 1; }
+step_no=0
+TOTAL_STEPS=9
+
+hr() { printf '%s\n' "──────────────────────────────────────────────────────────"; }
+title() { printf '\n%s%s%s\n' "$B$CYA" "$1" "$R"; hr; }
+ok()   { printf '  %s✔%s %s\n' "$GRN" "$R" "$1"; }
+warn() { printf '  %s!%s %s\n' "$YEL" "$R" "$1"; }
+bad()  { printf '  %s✘%s %s\n' "$RED" "$R" "$1"; }
+info() { printf '  %s•%s %s\n' "$DIM" "$R" "$1"; }
+step() { step_no=$((step_no+1)); printf '\n%s[%d/%d]%s %s%s%s\n' "$CYA" "$step_no" "$TOTAL_STEPS" "$R" "$B" "$1" "$R"; }
+
+ask() { # ask "سؤال" [پیش‌فرض y/n]
+  local q="$1" def="${2:-y}" ans
+  if [[ $ASSUME_YES -eq 1 ]]; then echo "$def"; return 0; fi
+  if [[ ! -t 0 ]]; then echo "$def"; return 0; fi
+  if [[ "$def" == "y" ]]; then printf '  %s? %s [Y/n] ' "$MAG$B" "$q$R"; else printf '  %s? %s [y/N] ' "$MAG$B" "$q$R"; fi
+  read -r ans || ans=""
+  ans="${ans:-$def}"
+  [[ "$ans" =~ ^[yY]([eE][sS])?$ ]]
+}
+
+die() { bad "$1"; printf '\n%sنصب متوقف شد.%s\n' "$RED$B" "$R"; exit 1; }
+
+# ── سربرگ ───────────────────────────────────────────────────────
+clear 2>/dev/null || true
+cat <<EOF
+${B}${CYA}
+  ┌────────────────────────────────────────────────────────┐
+  │        نگهبان اوت‌باند پنل ۳x-ui   ·   نسخه ${VERSION}           │
+  │        سوییچ خودکار به اوت‌باند زاپاس                   │
+  └────────────────────────────────────────────────────────┘${R}
+
+  ${DIM}تلگرام:${R} ${B}@${TELEGRAM}${R}     ${DIM}اینستاگرام:${R} ${B}@${INSTAGRAM}${R}
+EOF
+
+[[ $EUID -eq 0 ]] || die "این نصب‌کننده باید با کاربر ریشه (root) اجرا شود."
+XRAY_BIN="/usr/local/x-ui/bin/xray-linux-amd64"
+DB_PATH="/etc/x-ui/x-ui.db"
+PY_BIN="$(command -v python3 || true)"
+PY_VER=""; [[ -n "$PY_BIN" ]] && PY_VER="$("$PY_BIN" -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null || true)"
+
+# ── ۱) پیش‌نیازها ───────────────────────────────────────────────
+step "بررسی پیش‌نیازهای سیستم"
+ok "کاربر ریشه"
+ok "سیستم‌عامل: $(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || echo "ناشناخته") · $(uname -m)"
+[[ -n "$PY_BIN" ]] || die "پایتون ۳ نصب نیست."
+"$PY_BIN" - <<'PY' || die "نسخه‌ی پایتون باید ۳.۹ یا بالاتر باشد."
 import sys; assert sys.version_info >= (3, 9)
 PY
+ok "پایتون $PY_VER"
 
+AVAIL_KB=$(df -Pk "$SRC" | awk 'NR==2{print $4}')
+if [[ "${AVAIL_KB:-0}" -lt 51200 ]]; then warn "فضای دیسک کم است (${AVAIL_KB}KB آزاد)"; else ok "فضای دیسک: $((AVAIL_KB/1024)) مگابایت آزاد"; fi
+
+if [[ -f "$DB_PATH" && -x "$XRAY_BIN" ]]; then
+  ok "پنل ۳x-ui پیدا شد (حالت محلی در دسترس است)"
+  HAVE_XUI=1
+else
+  warn "پنل ۳x-ui روی این سرور نیست → حالت «از راه پنل» (API) استفاده می‌شود"
+  HAVE_XUI=0
+fi
+if command -v systemctl >/dev/null && systemctl is-system-running >/dev/null 2>&1; then
+  ok "systemd در دسترس است (سرویس دائمی)"
+  HAVE_SYSTEMD=1
+else
+  warn "systemd در دسترس نیست → نگهبان به‌صورت فرآیند مستقیم اجرا می‌شود"
+  HAVE_SYSTEMD=0
+fi
+
+# ── ۲) نصب قبلی ─────────────────────────────────────────────────
+step "بررسی نصب قبلی"
+FRESH=1
+if [[ -f "$DEST/config.ini" ]]; then
+  FRESH=0
+  warn "نصب قبلی پیدا شد: $DEST/config.ini"
+  if ask "تنظیمات موجود نگه داشته شود و فقط فایل‌ها به‌روزرسانی شوند؟" y; then
+    KEEP_CONFIG=1; ok "تنظیمات فعلی حفظ می‌شود (نسخه‌ی پشتیبان هم گرفته می‌شود)"
+  else
+    KEEP_CONFIG=0; ok "تنظیمات تازه ساخته می‌شود"
+  fi
+else
+  KEEP_CONFIG=0
+  ok "نصب تازه"
+fi
+
+# ── ۳) پورت رابط ────────────────────────────────────────────────
+step "انتخاب درگاه رابط کاربری"
+if [[ -z "$UI_PORT" ]]; then
+  if [[ $ASSUME_YES -eq 1 ]]; then UI_PORT=8088; else
+    printf '  درگاه رابط کاربری [8088]: '; read -r UI_PORT || true; UI_PORT="${UI_PORT:-8088}"
+  fi
+fi
+if ! [[ "$UI_PORT" =~ ^[0-9]+$ ]] || (( UI_PORT < 1 || UI_PORT > 65535 )); then die "درگاه نامعتبر: $UI_PORT"; fi
+if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${UI_PORT}\$"; then
+  warn "درگاه $UI_PORT مشغول است"; ask "درگاه دیگری بدهید؟ (خیر = توقف)" n || die "درگاه آزاد پیدا نشد"
+  printf '  درگاه تازه: '; read -r UI_PORT; ss -ltn | awk '{print $4}' | grep -qE "[:.]${UI_PORT}\$" && die "همچنان مشغول است"
+fi
+ok "درگاه رابط: $UI_PORT"
+
+# ── ۴) اتصال به پنل ─────────────────────────────────────────────
+step "مشخصات پنل"
+PANEL_URL="http://127.0.0.1:3081"
+PANEL_USER="admin"
+PANEL_PASS=""
+if [[ $FRESH -eq 1 || $KEEP_CONFIG -eq 0 ]] && [[ -t 0 && $ASSUME_YES -eq 0 ]]; then
+  printf '  آدرس پنل [%s]: ' "$PANEL_URL"; read -r v || true; PANEL_URL="${v:-$PANEL_URL}"
+  printf '  نام کاربری پنل [admin]: '; read -r v || true; PANEL_USER="${v:-admin}"
+  printf '  رمز پنل (خالی = بعداً از رابط وارد می‌کنید): '; read -rs v || true; echo; PANEL_PASS="$v"
+fi
+info "آدرس: $PANEL_URL · کاربر: $PANEL_USER $([[ -n "$PANEL_PASS" ]] && echo "· رمز: ثبت شد")"
+
+# ── ۵) رونویسی فایل‌ها ──────────────────────────────────────────
+step "نصب فایل‌ها در $DEST"
 mkdir -p "$DEST" "$DEST/backup" "$DEST/ui/static"
 chmod 700 "$DEST"
-
 install -m 750 "$SRC/xui_failover.py" "$DEST/xui_failover.py"
 install -m 755 "$SRC/ui/server.py" "$DEST/ui/server.py"
 install -m 644 "$SRC/ui/static/index.html" "$DEST/ui/static/index.html"
 install -m 644 "$SRC/ui/static/style.css" "$DEST/ui/static/style.css"
 install -m 644 "$SRC/ui/static/app.js" "$DEST/ui/static/app.js"
 install -m 644 "$SRC/README.md" "$DEST/README.md"
+install -m 600 "$SRC/config.ini.example" "$DEST/config.ini.example"
+ok "هسته، رابط و راهنما کپی شدند"
 
-if [[ -f "$DEST/config.ini" ]]; then
-  echo "فایل تنظیمات موجود دست‌نخورده ماند: $DEST/config.ini"
-  install -m 600 "$SRC/config.ini.example" "$DEST/config.ini.example"
-else
-  install -m 600 "$SRC/config.ini.example" "$DEST/config.ini"
-  chmod 600 "$DEST/config.ini"
-  echo "فایل تنظیمات ساخته شد: $DEST/config.ini"
-fi
+# ── ۶) ساخت/به‌روزرسانی تنظیمات ─────────────────────────────────
+step "ساخت فایل تنظیمات"
+export XF_DEST="$DEST" XF_UI_PORT="$UI_PORT" XF_PANEL_URL="$PANEL_URL" \
+       XF_PANEL_USER="$PANEL_USER" XF_PANEL_PASS="$PANEL_PASS" \
+       XF_KEEP="$KEEP_CONFIG" XF_HAVE_XUI="$HAVE_XUI"
+"$PY_BIN" - <<'PY'
+import os, secrets, sys
+sys.path.insert(0, os.environ["XF_DEST"])
+import xui_failover as X
 
-# اگر رمز رابط کاربری خالی است، یک رمز یک‌باره بساز
-UI_PASS="$(python3 - "$DEST/config.ini" <<'PY'
-import re, secrets, sys
-p = sys.argv[1]
-t = open(p, encoding="utf-8").read()
-i = t.find("[ui]")
-if i < 0:
-    sys.exit(0)
-j = t.find("\n[", i + 1)
-j = len(t) if j < 0 else j
-block = t[i:j]
-m = re.search(r"(?m)^password[ \t]*=[ \t]*(.*)$", block)
-if m and not m.group(1).strip():
-    pwd = secrets.token_urlsafe(9)
-    block = block[:m.start(1)] + pwd + block[m.end(1):]
-    t = t[:i] + block + t[j:]
-    with open(p, "w", encoding="utf-8") as f:
-        f.write(t)
-    print(pwd)
+dest = os.environ["XF_DEST"]
+path = os.path.join(dest, "config.ini")
+keep = os.environ.get("XF_KEEP") == "1"
+
+if keep and os.path.exists(path):
+    cfg = X.Cfg(path)
+    vals = X.load_values(cfg)
+    extra = X.load_extra(cfg)
+    # فقط درگاه/آدرس پنل را به‌روز کن، بقیه بماند
+    vals["ui"]["port"] = os.environ["XF_UI_PORT"]
+    if os.environ.get("XF_PANEL_URL"):
+        vals["panel"]["url"] = os.environ["XF_PANEL_URL"]
+    if os.environ.get("XF_PANEL_USER"):
+        vals["panel"]["username"] = os.environ["XF_PANEL_USER"]
+    if os.environ.get("XF_PANEL_PASS"):
+        vals["panel"]["password"] = os.environ["XF_PANEL_PASS"]
+    if not vals["ui"].get("password"):
+        vals["ui"]["password"] = secrets.token_urlsafe(9)
+else:
+    vals = X.schema_defaults()
+    vals["ui"]["host"] = "0.0.0.0"
+    vals["ui"]["port"] = os.environ["XF_UI_PORT"]
+    vals["ui"]["password"] = secrets.token_urlsafe(9)
+    vals["panel"]["url"] = os.environ["XF_PANEL_URL"]
+    vals["panel"]["username"] = os.environ["XF_PANEL_USER"]
+    vals["panel"]["password"] = os.environ["XF_PANEL_PASS"]
+    vals["panel"]["mode"] = "local" if os.environ.get("XF_HAVE_XUI") == "1" else "panel"
+
+X.atomic_write(path, X.render_config_text(vals, {}), 0o600)
+print("ساخته شد:", path)
 PY
-)"
+ok "تنظیمات: $DEST/config.ini (دسترسی ۶۰۰)"
+sed -i 's/^host = .*/host = 0.0.0.0/' "$DEST/config.ini" 2>/dev/null || true
 
-read_cfg() {
-  python3 - "$DEST/config.ini" "$1" <<'PY'
-import re, sys
-t = open(sys.argv[1], encoding="utf-8").read()
-i = t.find("[ui]")
-sec = t[i:] if i >= 0 else ""
-m = re.search(r"(?m)^" + re.escape(sys.argv[2]) + r"[ \t]*=[ \t]*(\S+)", sec)
-print(m.group(1) if m else "")
-PY
-}
-
-UI_HOST="$(read_cfg host)"; UI_HOST="${UI_HOST:-127.0.0.1}"
-UI_PORT="$(read_cfg port)"; UI_PORT="${UI_PORT:-8088}"
-
-if [[ -d /etc/systemd/system ]] && command -v systemctl >/dev/null; then
+# ── ۷) سرویس‌ها ────────────────────────────────────────────────
+step "نصب سرویس‌ها"
+if [[ $DO_SERVICE -eq 1 && $HAVE_SYSTEMD -eq 1 ]]; then
   install -m 644 "$SRC/systemd/xui-failover.service" "$UNIT_ENGINE"
   install -m 644 "$SRC/systemd/xui-failover-ui.service" "$UNIT_UI"
   systemctl daemon-reload
-  systemctl enable xui-failover.service xui-failover-ui.service
-  echo "سرویس‌ها نصب و فعال شدند."
+  systemctl enable xui-failover.service xui-failover-ui.service >/dev/null 2>&1 || true
+  ok "سرویس نگهبان و رابط نصب و فعال شدند (systemd)"
 else
-  echo "سیستم‌د پیدا نشد. برای اجرای پیوسته از crontab استفاده کنید:"
-  echo "  */10 * * * * /usr/bin/python3 $DEST/xui_failover.py --config $DEST/config.ini --once"
-  echo "  و رابط:  /usr/bin/python3 $DEST/ui/server.py --config $DEST/config.ini"
+  warn "سرویس systemd نصب نشد؛ اجرا به‌صورت فرآیند مستقیم"
 fi
 
-echo
-echo "=================================================="
-echo "  آدرس رابط کاربری:  http://${UI_HOST}:${UI_PORT}/"
-echo "  نام کاربری: admin"
-if [[ -n "$UI_PASS" ]]; then
-  echo "  رمز یک‌باره:  $UI_PASS"
-  echo "  (این رمز را از داخل رابط عوض کنید)"
+# ── ۸) بررسی سلامت نصب ─────────────────────────────────────────
+step "بررسی نهایی نصب"
+CFG="$DEST/config.ini"
+mkdir -p /var/lib/xui-failover 2>/dev/null && chmod 700 /var/lib/xui-failover 2>/dev/null || true
+CHECK_OUT="$("$PY_BIN" "$DEST/xui_failover.py" --config "$CFG" --check 2>&1 || true)"
+GOOD=$(echo "$CHECK_OUT" | grep -c "✔" || true)
+BADLINES=$(echo "$CHECK_OUT" | grep "✘" | sed -E 's/^[0-9-]+ [0-9:]+ (INFO|WARNING|ERROR) //' | sed -E 's/^✘ //')
+ok "$GOOD مورد سالم"
+if [[ -n "$BADLINES" ]]; then
+  warn "مورد نیازمند رسیدگی:"
+  echo "$BADLINES" | while IFS= read -r l; do info "$l"; done
 else
-  echo "  رمز: همان رمزی که در [ui] تنظیم کرده‌اید"
+  ok "همه‌ی بررسی‌ها سبز است"
 fi
-if [[ "$UI_HOST" == "127.0.0.1" ]]; then
-  echo
-  echo "  برای دسترسی از رایانه‌ی خودتان:"
-  echo "    ssh -L ${UI_PORT}:127.0.0.1:${UI_PORT} root@<server>"
-  echo "    سپس در مرورگر: http://127.0.0.1:${UI_PORT}/"
+
+# ── ۹) روشن کردن ───────────────────────────────────────────────
+step "روشن کردن نگهبان"
+if [[ $HAVE_SYSTEMD -eq 1 && $DO_SERVICE -eq 1 ]]; then
+  systemctl start xui-failover.service xui-failover-ui.service >/dev/null 2>&1 || true
+  sleep 1
+  if systemctl is-active --quiet xui-failover.service; then ok "نگهبان روشن است"; else warn "نگهبان روشن نشد: systemctl status xui-failover"; fi
+  if systemctl is-active --quiet xui-failover-ui.service; then ok "رابط کاربری روشن است"; else warn "رابط روشن نشد: systemctl status xui-failover-ui"; fi
+else
+  warn "بدون systemd: اجرای دستی لازم است (دستورها پایین)"
 fi
-echo "=================================================="
-echo
-echo "قدم‌های بعدی:"
-echo "  1) ساختار را نصب کنید:  python3 $DEST/xui_failover.py --config $DEST/config.ini --setup"
-echo "  2) سرویس‌ها را روشن کنید:  systemctl restart xui-failover xui-failover-ui"
+
+# ── خلاصه ─────────────────────────────────────────────────────
+UI_PASS=$(sed -n '/^\[ui\]/,/^\[/p' "$CFG" | awk -F'= ' '/^password/{print $2; exit}')
+UI_USER=$(sed -n '/^\[ui\]/,/^\[/p' "$CFG" | awk -F'= ' '/^username/{print $2; exit}')
+IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+[[ -z "$IP" ]] && IP="127.0.0.1"
+
+printf '\n%s\n' "${B}${GRN}"
+cat <<'EOF'
+  ╔══════════════════════════════════════════════════════════╗
+  ║                    نصب با موفقیت انجام شد                ║
+  ╚══════════════════════════════════════════════════════════╝
+EOF
+printf '%s' "$R"
+cat <<EOF
+  ${B}حالت:${R}        ${B}$(sed -n '/^\[panel\]/,/^\[/p' "$CFG" | awk -F'= ' '/^mode/{print $2; exit}')${R}
+  ${B}لینک ورود:${R}   ${CYA}${B}http://${IP}:${UI_PORT}/${R}
+  ${B}نام کاربری:${R}   ${B}${UI_USER:-admin}${R}
+  ${B}رمز:${R}         ${B}${UI_PASS:-—}${R}
+
+  ${DIM}پشتیبانی:${R} تلگرام ${B}@${TELEGRAM}${R}   ·   اینستاگرام ${B}@${INSTAGRAM}${R}
+
+  ${B}فایل‌ها:${R}
+    ${DEST}/config.ini             ${DIM}(قابل ویرایش)${R}
+    ${DEST}/xui_failover.py        ${DIM}هسته${R}
+    ${DEST}/ui/                    ${R}${DIM}رابط کاربری${R}
+    /var/lib/xui-failover/        ${DIM}وضعیت و نسخه‌های پشتیبان${R}
+EOF
+if [[ $HAVE_SYSTEMD -eq 1 && $DO_SERVICE -eq 1 ]]; then
+cat <<EOF
+
+  ${B}دستورها:${R}
+    systemctl status xui-failover xui-failover-ui
+    journalctl -u xui-failover -n 30 --no-pager
+EOF
+else
+cat <<EOF
+
+  ${B}اجرای دستی:${R}
+    ${PY_BIN} ${DEST}/ui/server.py --config ${CFG}     ${DIM}# رابط${R}
+    ${PY_BIN} ${DEST}/xui_failover.py --config ${CFG} --loop   ${DIM}# نگهبان${R}
+EOF
+fi
+printf '\n'

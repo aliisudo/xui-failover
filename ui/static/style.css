@@ -647,3 +647,10 @@ input[type="checkbox"].mini { width: 18px; height: 18px; min-height: 0; border-r
 }
 
 #a-link { min-height: 84px; resize: vertical; }
+
+.login-foot {
+  margin: 16px 0 0; text-align: center;
+  color: var(--faint); font-size: 11.5px;
+}
+.login-foot a { color: var(--muted); }
+.login-foot a:hover { color: var(--accent); }
