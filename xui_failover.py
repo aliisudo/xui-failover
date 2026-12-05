@@ -56,6 +56,23 @@ def now_str() -> str:
     return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
+
+
+def writable_dir(path: str) -> str:
+    """پوشه‌ی قابل‌نوشتن؛ اگر نبود، پوشه‌ی موقت."""
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".write-test")
+        with open(probe, "w") as f:
+            f.write("ok")
+        os.unlink(probe)
+        return path
+    except Exception:
+        alt = os.path.join(tempfile.gettempdir(), "xui-failover-state")
+        os.makedirs(alt, exist_ok=True)
+        return alt
+
+
 def atomic_write(path: str, text: str, mode: int = 0o600) -> None:
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, exist_ok=True)
@@ -1278,7 +1295,7 @@ class Engine:
         if not self.pairs:
             raise ValueError("هیچ جفت اوت‌باندی تعریف نشده است (primary/backup یا map)")
         self.db = PanelDB(cfg.s("panel", "db_path", "/etc/x-ui/x-ui.db"))
-        self.state_dir = cfg.s("state", "dir", "/var/lib/xui-failover")
+        self.state_dir = writable_dir(cfg.s("state", "dir", "/var/lib/xui-failover"))
         self.state_path = os.path.join(self.state_dir, "state.json")
         self.backup_dir = os.path.join(self.state_dir, "backup")
         self.xray_bin = cfg.s("panel", "xray_bin", "/usr/local/x-ui/bin/xray-linux-amd64")
@@ -1745,7 +1762,7 @@ class RemoteEngine:
         if not self.pairs:
             raise ValueError("هیچ جفت اوت‌باندی تعریف نشده است")
         self.api = PanelApi(cfg, self._base_path(), log)
-        self.state_dir = cfg.s("state", "dir", "/var/lib/xui-failover")
+        self.state_dir = writable_dir(cfg.s("state", "dir", "/var/lib/xui-failover"))
         self.state_path = os.path.join(self.state_dir, "state.json")
         self.state = self._load_state()
 

@@ -765,7 +765,7 @@ $("#cfg-save").addEventListener("click", async () => {
   const btn = $("#cfg-save");
   btn.disabled = true;
   try {
-    const r = await api("POST", "/api/config", { values: collectConfig() });
+    const r = await api("POST", "/api/config", { values: collectConfig(), rev: state.config ? state.config.rev : undefined });
     toast("ذخیره شد", "ok");
     (r.warnings || []).concat(r.restart || []).forEach((w) => toast(w, "bad"));
     await loadConfig();

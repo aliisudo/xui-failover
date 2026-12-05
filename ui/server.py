@@ -557,7 +557,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     "label": XF.FIELD_LABELS.get(f"{name}.{key}", key),
                 })
             sections.append({"name": name, "title": title, "fields": rows})
-        return {"sections": sections, "extras": extra, "path": self.config_path}
+        try:
+            rev = os.path.getmtime(self.config_path)
+        except Exception:
+            rev = 0
+        return {"sections": sections, "extras": extra, "path": self.config_path, "rev": rev}
 
     def _save_config(self):
         body = self._body()
@@ -568,6 +572,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if errors:
             raise ApiError("؛ ".join(errors), 422)
         cfg = self._cfg()
+        rev = body.get("rev")
+        try:
+            cur_rev = os.path.getmtime(self.config_path)
+        except Exception:
+            cur_rev = 0
+        if rev is not None and abs(float(rev) - cur_rev) > 0.001:
+            raise ApiError("تنظیمات از جای دیگری تغییر کرده؛ صفحه را تازه کنید و دوباره ذخیره کنید", 409)
         # رمز خالی نباید رمز فعلی را پاک کند
         for sec, key in (("ui", "password"), ("panel", "password")):
             if not clean.get(sec, {}).get(key) and cfg.raw(sec, key, ""):
