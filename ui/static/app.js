@@ -107,6 +107,18 @@ function setTab(tab) {
 
 $$("#nav button").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
 
+$("#shortcuts").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (b) setTab(b.dataset.tab);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const map = { "1": "connect", "2": "outbounds", "3": "settings", "4": "logs", "5": "help", "0": "home" };
+  if (map[e.key]) { e.preventDefault(); setTab(map[e.key]); }
+});
+
 /* ───────── وضعیت ───────── */
 async function loadStatus() {
   try {

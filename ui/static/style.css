@@ -656,3 +656,33 @@ input[type="checkbox"].mini { width: 18px; height: 18px; min-height: 0; border-r
 .login-foot span { display: block; }
 .login-foot a { color: var(--muted); }
 .login-foot a:hover { color: var(--accent); }
+
+/* میان‌برهای خانه */
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 2px 0 24px;
+}
+.shortcut {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; padding: 14px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--text); font: inherit; cursor: pointer;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 120ms var(--ease);
+}
+.shortcut:hover { border-color: rgba(52, 198, 169, .5); background: #161c28; }
+.shortcut:active { transform: scale(.97); }
+.shortcut .ico { font-size: 19px; color: var(--accent); line-height: 1; margin-bottom: 3px; }
+.shortcut b { font-size: 12.5px; font-weight: 600; }
+.shortcut small { color: var(--faint); font-size: 10.5px; line-height: 1.5; }
+
+@media (max-width: 860px) {
+  .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shortcut { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 12px 14px; }
+  .shortcut .ico { margin: 0; font-size: 17px; }
+  .shortcut small { display: none; }
+  .shortcut:last-child { grid-column: span 2; }
+}
