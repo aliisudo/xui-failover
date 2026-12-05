@@ -1,0 +1,17 @@
+[Unit]
+Description=نگهبان اوت‌باند پنل ایکس‌یو‌آی (xui-failover)
+Documentation=file:/etc/xui-failover/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /etc/xui-failover/xui_failover.py --config /etc/xui-failover/config.ini --loop
+Restart=always
+RestartSec=15
+Environment=PYTHONUNBUFFERED=1
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

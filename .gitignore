@@ -1,0 +1,10 @@
+runtime/
+runtime*/
+.sandbox/
+.unit-tmp/
+__pycache__/
+*.pyc
+dist/
+ui/static/*.tar.gz
+*.bak-*
+config.ini

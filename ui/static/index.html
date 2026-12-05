@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>نگهبان اوت‌باند</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ورود -->
+<div id="login" class="login hidden">
+  <form class="login-card" id="login-form" autocomplete="off">
+    <div class="brand">
+      <span class="brand-mark">F</span>
+      <span class="brand-name">نگهبان اوت‌باند</span>
+    </div>
+    <label class="field">
+      <span>نام کاربری</span>
+      <input id="lg-user" type="text" value="admin" autocomplete="username">
+    </label>
+    <label class="field">
+      <span>رمز</span>
+      <input id="lg-pass" type="password" autocomplete="current-password">
+    </label>
+    <button class="btn primary block" type="submit" id="lg-btn">ورود</button>
+    <p class="error" id="lg-err"></p>
+  </form>
+</div>
+
+<!-- برنامه -->
+<div id="app" class="app hidden">
+  <header class="bar">
+    <div class="bar-in">
+      <div class="bar-title">
+        <h1 id="page-title">خانه</h1>
+        <span class="bar-sub" id="bar-sub"></span>
+      </div>
+      <div class="bar-side">
+        <span class="status" id="bar-status"><i class="dot"></i><span>در حال بارگذاری</span></span>
+        <button class="icon-btn" id="btn-refresh" aria-label="به‌روزرسانی">↻</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="nav" id="nav" aria-label="بخش‌ها">
+      <button data-tab="home" class="active"><span class="ico">◉</span><span>خانه</span></button>
+      <button data-tab="connect"><span class="ico">⇄</span><span>اتصال</span></button>
+      <button data-tab="outbounds"><span class="ico">⇢</span><span>اوت‌باند</span></button>
+      <button data-tab="settings"><span class="ico">◫</span><span>تنظیمات</span></button>
+      <button data-tab="logs"><span class="ico">≡</span><span>گزارش</span></button>
+    </nav>
+
+    <main id="main">
+      <!-- خانه -->
+      <section class="page" id="page-home">
+        <div id="dash-banner"></div>
+        <div class="hero">
+          <div class="hero-state">
+            <i class="dot" id="h-dot"></i>
+            <h2 id="h-state">در حال بررسی…</h2>
+          </div>
+          <p class="hero-sub" id="h-sub"></p>
+          <div class="hero-actions">
+            <button class="btn primary" data-action="probe">آزمایش مسیر</button>
+            <div class="menu-wrap">
+              <button class="btn ghost" id="more-btn" aria-expanded="false">بیشتر</button>
+              <div class="menu hidden" id="more-menu">
+                <button data-action="once">یک دور بررسی</button>
+                <button data-action="dryrun">پیش‌نمایش بدون تغییر</button>
+                <button data-action="force_backup" data-confirm="1">سوییچ به زاپاس</button>
+                <button data-action="force_primary" data-confirm="1">برگشت به اصلی</button>
+                <span class="menu-sep"></span>
+                <button data-action="setup" data-confirm="1">نصب ساختار آزمایش</button>
+                <button data-action="teardown" data-confirm="1" class="danger">حذف ساختار آزمایش</button>
+                <button data-action="check">بررسی پیش‌نیازها</button>
+                <span class="menu-sep"></span>
+                <button data-reset="1">بازنشانی شمارنده‌ها</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><span class="k">بررسی بعدی</span><span class="v" id="m-next">—</span></div>
+          <div class="metric"><span class="k">آخرین سوییچ</span><span class="v" id="m-switch">—</span></div>
+          <div class="metric"><span class="k">خطاهای پیاپی</span><span class="v" id="m-fail">—</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>تأخیر مسیر</h3>
+            <span class="caption" id="chart-cap"></span>
+          </div>
+          <svg class="chart" id="chart" viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h3>نگهبان</h3>
+              <p class="caption" id="svc-cap">—</p>
+              <pre class="svc-detail hidden" id="svc-detail"></pre>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="svc-toggle">
+              <span class="track"><span class="thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <pre class="console" id="action-out"></pre>
+      </section>
+
+      <!-- اتصال -->
+      <section class="page hidden" id="page-connect">
+        <div class="card form-card">
+          <h2>اتصال به پنل</h2>
+          <p class="caption">آدرس و رمز ورود پنل همین سرور.</p>
+
+          <label class="field">
+            <span>آدرس پنل</span>
+            <input id="c-url" type="text" placeholder="http://127.0.0.1:3081">
+          </label>
+          <label class="field">
+            <span>نام کاربری</span>
+            <input id="c-user" type="text" placeholder="admin">
+          </label>
+          <label class="field">
+            <span>رمز</span>
+            <input id="c-pass" type="password" placeholder="برای تغییر بنویسید">
+          </label>
+
+          <details class="more">
+            <summary>گزینه‌های بیشتر</summary>
+            <label class="field">
+              <span>مسیر مخفی پنل</span>
+              <input id="c-base" type="text" value="auto">
+            </label>
+            <label class="field">
+              <span>کد دو مرحله‌ای</span>
+              <input id="c-2fa" type="text" inputmode="numeric" placeholder="اختیاری">
+            </label>
+          </details>
+
+          <div class="actions">
+            <button class="btn primary" id="conn-save">ذخیره و اتصال</button>
+            <button class="btn ghost" id="conn-test">فقط آزمایش</button>
+          </div>
+
+          <div id="conn-result" class="result"></div>
+        </div>
+      </section>
+
+      <!-- اوت‌باندها -->
+      <section class="page hidden" id="page-outbounds">
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h2>اوت‌باندها</h2>
+              <p class="caption" id="ob-caption">—</p>
+            </div>
+            <div class="row" style="gap:8px">
+              <button class="btn ghost small" id="ob-ping-all">پینگ همه</button>
+              <button class="btn primary small" id="ob-add-toggle">افزودن</button>
+            </div>
+          </div>
+          <div class="list" id="ob-list" style="margin-top:12px"></div>
+
+          <div class="fields" style="margin-top:16px">
+            <label class="field"><span>اوت‌باند اصلی</span><select id="ob-primary"></select></label>
+            <label class="field"><span>اوت‌باند زاپاس</span><select id="ob-backup"></select></label>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="ob-save">ذخیره</button>
+            <button class="btn ghost" id="ob-reload">بازخوانی</button>
+            <button class="btn ghost small" id="ob-push-backup">اعمال زاپاس روی پنل</button>
+            <button class="btn ghost small" id="ob-push-primary">اعمال اصلی روی پنل</button>
+          </div>
+          <p class="caption" style="margin-top:10px">
+            دو دکمه‌ی آخر، بدون وابستگی به نگهبان، همان قانون‌ها را در خود پنل به مقصد دیگر تغییر می‌دهند.
+          </p>
+        </div>
+
+        <div class="card form-card hidden" id="ob-add-card">
+          <h2>افزودن اوت‌باند</h2>
+          <p class="caption">لینک اشتراک را بچسبانید؛ خودش پر می‌شود. یا دستی وارد کنید.</p>
+
+          <label class="field"><span>لینک اوت‌باند</span>
+            <textarea id="a-link" rows="3" dir="ltr" placeholder="vless://..."></textarea>
+          </label>
+          <div class="actions" style="margin:0 0 16px">
+            <button class="btn ghost small" id="a-parse">خواندن از لینک</button>
+          </div>
+
+          <label class="field"><span>تگ</span>
+            <input id="a-tag" type="text" placeholder="out-backup" dir="ltr">
+          </label>
+          <label class="field"><span>پروتکل</span>
+            <select id="a-proto">
+              <option value="vless">vless</option>
+              <option value="vmess">vmess</option>
+              <option value="trojan">trojan</option>
+              <option value="shadowsocks">shadowsocks</option>
+              <option value="socks">socks</option>
+              <option value="http">http</option>
+            </select>
+          </label>
+          <label class="field"><span>سرور</span>
+            <input id="a-server" type="text" placeholder="1.2.3.4" dir="ltr">
+          </label>
+          <label class="field"><span>درگاه</span>
+            <input id="a-port" type="number" placeholder="443" dir="ltr">
+          </label>
+
+          <label class="field" data-proto="vless,vmess"><span id="a-id-label">شناسه‌ی کاربر (UUID)</span>
+            <input id="a-uuid" type="text" placeholder="xxxxxxxx-xxxx-..." dir="ltr">
+          </label>
+          <label class="field" data-proto="vless"><span>جریان</span>
+            <select id="a-flow">
+              <option value="">بدون</option>
+              <option value="xtls-rprx-vision">xtls-rprx-vision</option>
+            </select>
+          </label>
+          <label class="field" data-proto="shadowsocks"><span>روش رمزنگاری</span>
+            <select id="a-method">
+              <option value="aes-256-gcm">aes-256-gcm</option>
+              <option value="aes-128-gcm">aes-128-gcm</option>
+              <option value="chacha20-poly1305">chacha20-poly1305</option>
+              <option value="xchacha20-poly1305">xchacha20-poly1305</option>
+            </select>
+          </label>
+          <label class="field" data-proto="trojan,shadowsocks,socks,http"><span>رمز</span>
+            <input id="a-pass" type="password" placeholder="رمز اوت‌باند">
+          </label>
+          <label class="field" data-proto="socks,http"><span>نام کاربری</span>
+            <input id="a-user" type="text" placeholder="اختیاری" dir="ltr">
+          </label>
+
+          <details class="more">
+            <summary>امنیت و انتقال</summary>
+            <label class="field"><span>امنیت لایه‌ی انتقال</span>
+              <select id="a-security">
+                <option value="none">بدون</option>
+                <option value="tls">tls</option>
+                <option value="reality">reality</option>
+              </select>
+            </label>
+            <label class="field"><span>نام سرور (SNI)</span>
+              <input id="a-sni" type="text" placeholder="example.com" dir="ltr">
+            </label>
+            <label class="field" data-sec="reality"><span>کلید عمومی</span>
+              <input id="a-pbk" type="text" placeholder="publicKey" dir="ltr">
+            </label>
+            <label class="field" data-sec="reality"><span>شناسه‌ی کوتاه</span>
+              <input id="a-sid" type="text" placeholder="shortId" dir="ltr">
+            </label>
+            <label class="field" data-sec="tls"><span>نادیده‌گرفتن خطای گواهی</span>
+              <select id="a-insecure">
+                <option value="">خیر</option>
+                <option value="1">بله</option>
+              </select>
+            </label>
+            <label class="field"><span>شبکه</span>
+              <select id="a-net">
+                <option value="tcp">tcp</option>
+                <option value="ws">ws</option>
+                <option value="grpc">grpc</option>
+              </select>
+            </label>
+            <label class="field" data-net="ws"><span>مسیر</span>
+              <input id="a-path" type="text" value="/" dir="ltr">
+            </label>
+            <label class="field" data-net="ws"><span>میزبان سرصفحه</span>
+              <input id="a-host" type="text" placeholder="example.com" dir="ltr">
+            </label>
+            <label class="field" data-net="grpc"><span>نام سرویس</span>
+              <input id="a-svc" type="text" placeholder="service" dir="ltr">
+            </label>
+          </details>
+
+          <div class="actions">
+            <button class="btn primary" id="a-save">افزودن</button>
+            <button class="btn ghost" id="a-test">آزمایش</button>
+          </div>
+          <div id="a-result" class="result"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>قانون‌های مسیریابی</h3>
+            <span class="caption" id="ob-rules-cap"></span>
+          </div>
+          <div class="list" id="ob-rules"></div>
+        </div>
+      </section>
+
+      <!-- تنظیمات -->
+      <section class="page hidden" id="page-settings">
+        <div class="sticky-row">
+          <label class="switch-row">
+            <span>تنظیمات پیشرفته</span>
+            <input type="checkbox" id="show-advanced" class="mini">
+          </label>
+          <div class="actions">
+            <button class="btn ghost small" id="cfg-reset">پیش‌فرض</button>
+            <button class="btn primary small" id="cfg-save">ذخیره</button>
+          </div>
+        </div>
+        <div id="settings-sections" class="sections"></div>
+      </section>
+
+      <!-- گزارش -->
+      <section class="page hidden" id="page-logs">
+        <div class="sticky-row">
+          <select id="log-level" class="mini">
+            <option value="">همه</option>
+            <option value="INFO">اطلاع</option>
+            <option value="WARNING">هشدار</option>
+            <option value="ERROR">خطا</option>
+            <option value="CRITICAL">بحرانی</option>
+          </select>
+          <label class="switch-row"><span>زنده</span><input type="checkbox" id="log-auto" class="mini" checked></label>
+          <button class="btn ghost small" id="log-refresh">به‌روزرسانی</button>
+          <button class="btn ghost small" id="log-clear">پاک کردن</button>
+        </div>
+        <pre class="log" id="logbox"></pre>
+      </section>
+
+      <!-- راهنما -->
+      <section class="page hidden" id="page-help">
+        <div class="card">
+          <h2>چطور کار می‌کند</h2>
+          <ol class="steps">
+            <li>در «اتصال» آدرس و رمز پنل را وارد و ذخیره کنید.</li>
+            <li>در «اوت‌باند» اصلی و زاپاس را انتخاب کنید.</li>
+            <li>یک بار «نصب ساختار آزمایش» را از منوی «بیشتر» بزنید.</li>
+            <li>نگهبان را روشن کنید؛ هر فاصله‌ی تعیین‌شده مسیر آزمایش می‌شود.</li>
+          </ol>
+          <p class="caption">راه‌اندازی مجدد پنل، اتصال کاربران را یک تا دو ثانیه قطع می‌کند. اینباندهای <span class="mono">failover-probe</span> را پاک نکنید.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="toast" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

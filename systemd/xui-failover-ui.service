@@ -1,0 +1,16 @@
+[Unit]
+Description=رابط کاربری نگهبان اوت‌باند (xui-failover-ui)
+Documentation=file:/etc/xui-failover/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /etc/xui-failover/ui/server.py --config /etc/xui-failover/config.ini
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
