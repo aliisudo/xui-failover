@@ -29,6 +29,24 @@
   ساخته شده باشند و هر کدام تگ مشخص داشته باشند.
 - پایتون ۳.۹ یا بالاتر (مطمئن شوید `python3 --version`)
 
+
+## نصب یک‌خطی (نصب‌کننده خودش مخزن را می‌آورد)
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/aliisudo/xui-failover/main/install.sh)
+```
+
+اگر مخزن خصوصی باشد، اسکریپت را با توکن بگیرید و اجرا کنید:
+
+```bash
+curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
+     -H "Accept: application/vnd.github.raw" \
+     https://api.github.com/repos/aliisudo/xui-failover/contents/install.sh -o /tmp/xf.sh
+bash /tmp/xf.sh
+```
+
+نصب‌کننده اگر کنارش فایل‌های مخزن نبود، خودش آرشیو `main` را دانلود و نصب می‌کند.
+
 ## نصب
 
 ```bash

@@ -66,6 +66,49 @@ ask() { # ask "سؤال" [پیش‌فرض y/n]
 
 die() { bad "$1"; printf '\n%sنصب متوقف شد.%s\n' "$RED$B" "$R"; exit 1; }
 
+
+# ── حالت یک‌خطی: اگر کنار اسکریپت فایل‌های مخزن نیست، خودش مخزن را می‌آورد ──
+if [[ ! -f "$SRC/xui_failover.py" || ! -f "$SRC/ui/server.py" || ! -f "$SRC/config.ini.example" ]]; then
+  if [[ "${XF_BOOTSTRAPPED:-0}" == "1" ]]; then
+    echo "فایل‌های مخزن پیدا نشد و دانلود خودکار هم شکست خورد." >&2
+    exit 1
+  fi
+  REPO="${XF_REPO:-aliisudo/xui-failover}"
+  BRANCH="${XF_BRANCH:-main}"
+  TMP="$(mktemp -d /tmp/xui-failover-install.XXXXXX)"
+  TGZ="$TMP/repo.tar.gz"
+  echo "در حال گرفتن مخزن $REPO ($BRANCH) ..."
+  ok_dl=0
+  if [[ -n "${XF_TARBALL_URL:-}" ]]; then
+    if command -v curl >/dev/null; then curl -fsSL --retry 2 -o "$TGZ" "$XF_TARBALL_URL" && ok_dl=1; fi
+  elif [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    if command -v curl >/dev/null; then
+      curl -fsSL --retry 2 -H "Authorization: Bearer $GITHUB_TOKEN"         -o "$TGZ" "https://api.github.com/repos/$REPO/tarball/$BRANCH" && ok_dl=1
+    fi
+  else
+    if command -v curl >/dev/null; then
+      curl -fsSL --retry 2 -o "$TGZ" "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" && ok_dl=1
+    elif command -v wget >/dev/null; then
+      wget -qO "$TGZ" "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" && ok_dl=1
+    fi
+  fi
+  if [[ $ok_dl -ne 1 ]]; then
+    echo "دانلود مخزن نشد. اگر مخزن خصوصی است، یا آن را عمومی کنید یا با توکن اجرا کنید:" >&2
+    echo "  GITHUB_TOKEN=... bash install.sh" >&2
+    exit 1
+  fi
+  tar -xzf "$TGZ" -C "$TMP" || { echo "باز کردن آرشیو نشد"; exit 1; }
+  DIR=""
+  for d in "$TMP"/*/; do
+    [[ -f "${d}install.sh" ]] && { DIR="${d%/}"; break; }
+  done
+  [[ -z "$DIR" && -f "$TMP/install.sh" ]] && DIR="$TMP"
+  [[ -n "$DIR" && -f "$DIR/install.sh" ]] || { echo "ساختار مخزن نامعتبر است"; exit 1; }
+  echo "مخزن دریافت شد؛ ادامه‌ی نصب..."
+  XF_BOOTSTRAPPED=1 bash "$DIR/install.sh" "$@"
+  exit $?
+fi
+
 # ── سربرگ ───────────────────────────────────────────────────────
 clear 2>/dev/null || true
 cat <<EOF
