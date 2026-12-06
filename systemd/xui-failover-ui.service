@@ -5,6 +5,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+StandardOutput=append:/var/log/xui-failover-ui.log
+StandardError=append:/var/log/xui-failover-ui.log
 Type=simple
 User=root
 ExecStart=/usr/bin/python3 /etc/xui-failover/ui/server.py --config /etc/xui-failover/config.ini

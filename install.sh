@@ -281,15 +281,47 @@ else
   ok "همه‌ی بررسی‌ها سبز است"
 fi
 
-# ── ۹) روشن کردن ───────────────────────────────────────────────
-step "روشن کردن نگهبان"
+# ── ۹) روشن کردن و آزمون واقعی ────────────────────────────────
+step "روشن کردن و آزمون رابط"
+UI_LOG="/var/log/xui-failover-ui.log"
+touch "$UI_LOG" 2>/dev/null || UI_LOG="$DEST/ui.log"
+CFG="$DEST/config.ini"
+STARTED=0
 if [[ $HAVE_SYSTEMD -eq 1 && $DO_SERVICE -eq 1 ]]; then
   systemctl start xui-failover.service xui-failover-ui.service >/dev/null 2>&1 || true
-  sleep 1
-  if systemctl is-active --quiet xui-failover.service; then ok "نگهبان روشن است"; else warn "نگهبان روشن نشد: systemctl status xui-failover"; fi
-  if systemctl is-active --quiet xui-failover-ui.service; then ok "رابط کاربری روشن است"; else warn "رابط روشن نشد: systemctl status xui-failover-ui"; fi
+  STARTED=1
 else
-  warn "بدون systemd: اجرای دستی لازم است (دستورها پایین)"
+  mkdir -p "$DEST" 2>/dev/null
+  nohup "$PY_BIN" "$DEST/ui/server.py" --config "$CFG" >>"$UI_LOG" 2>&1 &
+  echo $! > "$DEST/ui.pid"
+  nohup "$PY_BIN" "$DEST/xui_failover.py" --config "$CFG" --loop >>"$DEST/engine.out" 2>&1 &
+  echo $! > "$DEST/engine.pid"
+  STARTED=1
+  info "اجرای مستقیم (بدون systemd): ui.pid و engine.pid ساخته شد"
+fi
+
+UP=0
+for i in $(seq 1 20); do
+  code=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:${UI_PORT}/" 2>/dev/null || true)
+  if [[ "$code" == "200" ]]; then UP=1; break; fi
+  sleep 1
+done
+
+if [[ $UP -eq 1 ]]; then
+  ok "رابط کاربری پاسخ می‌دهد (HTTP 200) روی درگاه $UI_PORT"
+else
+  bad "رابط کاربری بالا نیامد"
+  info "۲۰ خط آخر گزارش:"
+  tail -20 "$UI_LOG" 2>/dev/null | sed 's/^/     /'
+  if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${UI_PORT}\$"; then
+    info "درگاه $UI_PORT مشغول است (سرویس دیگری آن را گرفته)"
+  fi
+  info "اجرای دستی برای دیدن خطا:"
+  info "  $PY_BIN $DEST/ui/server.py --config $CFG"
+  if [[ $HAVE_SYSTEMD -eq 1 ]]; then
+    info "وضعیت سرویس:"
+    systemctl status xui-failover-ui.service --no-pager -n 10 2>&1 | sed 's/^/     /' | head -12
+  fi
 fi
 
 # ── خلاصه ─────────────────────────────────────────────────────
@@ -319,12 +351,22 @@ cat <<EOF
     ${DEST}/ui/                    ${R}${DIM}رابط کاربری${R}
     /var/lib/xui-failover/        ${DIM}وضعیت و نسخه‌های پشتیبان${R}
 EOF
+FW_HINT=""
+if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -qi "Status: active"; then
+  FW_HINT="ufw allow ${UI_PORT}/tcp"
+elif command -v firewall-cmd >/dev/null && firewall-cmd --state 2>/dev/null | grep -q running; then
+  FW_HINT="firewall-cmd --permanent --add-port=${UI_PORT}/tcp && firewall-cmd --reload"
+fi
+if [[ -n "$FW_HINT" ]]; then
+  printf '  %sفایروال فعال است%s — برای دسترسی از بیرون:  %s%s%s\n\n' "$YEL" "$R" "$B" "$FW_HINT" "$R"
+fi
+
 if [[ $HAVE_SYSTEMD -eq 1 && $DO_SERVICE -eq 1 ]]; then
 cat <<EOF
 
   ${B}دستورها:${R}
     systemctl status xui-failover xui-failover-ui
-    journalctl -u xui-failover -n 30 --no-pager
+    tail -30 /var/log/xui-failover-ui.log
 EOF
 else
 cat <<EOF
