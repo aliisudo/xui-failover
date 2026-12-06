@@ -964,6 +964,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise ApiError("آدرس پنل و نام کاربری لازم است", 422)
         if not str(url).startswith(("http://", "https://")):
             raise ApiError("آدرس باید با http:// یا https:// شروع شود", 422)
+        # اگر آدرس مسیر دارد (/panel/)، همان مسیر را base_path کن
+        if base == "auto":
+            _p = urllib.parse.urlparse(url)
+            if _p.path and _p.path.strip("/"):
+                base = "/" + _p.path.strip("/")
+                url = f"{_p.scheme}://{_p.netloc}"
+                self.log.info("مسیر پنل از آدرس خوانده شد: %s", base)
         if not save:
             view = QuickCfg(cfg, {"url": url, "username": user, "base_path": base,
                                   "password": str(pwd)})
