@@ -175,7 +175,7 @@ fi
 # ── ۳) پورت رابط ────────────────────────────────────────────────
 step "انتخاب درگاه رابط کاربری"
 if [[ -z "$UI_PORT" ]]; then
-  if [[ $ASSUME_YES -eq 1 ]]; then UI_PORT=8088; else
+  if [[ $ASSUME_YES -eq 1 || ! -t 0 ]]; then UI_PORT=8088; else
     printf '  درگاه رابط کاربری [8088]: '; read -r UI_PORT || true; UI_PORT="${UI_PORT:-8088}"
   fi
 fi
@@ -259,8 +259,9 @@ sed -i 's/^host = .*/host = 0.0.0.0/' "$DEST/config.ini" 2>/dev/null || true
 # ── ۷) سرویس‌ها ────────────────────────────────────────────────
 step "نصب سرویس‌ها"
 if [[ $DO_SERVICE -eq 1 && $HAVE_SYSTEMD -eq 1 ]]; then
-  install -m 644 "$SRC/systemd/xui-failover.service" "$UNIT_ENGINE"
-  install -m 644 "$SRC/systemd/xui-failover-ui.service" "$UNIT_UI"
+  sed "s|/etc/xui-failover|$DEST|g" "$SRC/systemd/xui-failover.service" > "$UNIT_ENGINE"
+  sed "s|/etc/xui-failover|$DEST|g" "$SRC/systemd/xui-failover-ui.service" > "$UNIT_UI"
+  chmod 644 "$UNIT_ENGINE" "$UNIT_UI"
   systemctl daemon-reload
   systemctl enable xui-failover.service xui-failover-ui.service >/dev/null 2>&1 || true
   ok "سرویس نگهبان و رابط نصب و فعال شدند (systemd)"

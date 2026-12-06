@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import configparser
 import copy
 import fcntl
@@ -340,7 +341,7 @@ def render_config_text(values: dict[str, dict[str, str]], extra: dict[str, dict[
             lines.append(f"{key} = {val}")
         for key, val in (extra.get(sec) or {}).items():
             if schema_field(sec, key) is None:
-                lines.append(f"# مقدار دستی (خارج از رابط)")
+                lines.append("# مقدار دستی (خارج از رابط)")
                 lines.append(f"{key} = {val}")
         lines.append("")
     return "\n".join(lines) + "\n"
@@ -1131,7 +1132,7 @@ class PanelApi:
         req.add_header("Content-Type", "application/x-www-form-urlencoded")
         req.add_header("User-Agent", "xui-failover/1.0")
         try:
-            with self.opener.open(req, timeout=timeout or self.timeout) as r:
+            with self.opener.open(req, timeout=self.timeout) as r:
                 return r.status, r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             return e.code, (e.read() or b"").decode("utf-8", "replace")
@@ -1168,7 +1169,7 @@ class PanelApi:
         req = urllib.request.Request(self.base + path, method="GET")
         req.add_header("User-Agent", "xui-failover/1.0")
         try:
-            with self.opener.open(req, timeout=timeout or self.timeout) as r:
+            with self.opener.open(req, timeout=self.timeout) as r:
                 return r.status, r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             return e.code, (e.read() or b"").decode("utf-8", "replace")
@@ -1549,9 +1550,8 @@ class Engine:
         restarted = self.restart()
         if not restarted:
             self.log.warning("راه‌اندازی مجدد گزارش خطا داد؛ ادامه می‌دهیم")
-        ready = self.wait_ready()
-
-        probe = self.probe_active() if target == "backup" else self.probe_active()
+        self.wait_ready()
+        probe = self.probe_active()
         if not probe[0] and target == "backup":
             self.log.error("بعد از سوییچ به زاپاس، مسیر سالم نشد: %s", probe[1])
             self.rollback(old_text)
@@ -2034,7 +2034,7 @@ def run_loop(config_path: str, cfg: "Cfg", interval: int) -> int:
     while True:
         try:
             cfg = Cfg(config_path)
-            eng = Engine(cfg)
+            make_engine(cfg)
         except Exception as e:
             LOG.error("تنظیمات هنوز آماده نیست: %s — ۳۰ ثانیه بعد دوباره تلاش می‌کنم", e)
             time.sleep(30)

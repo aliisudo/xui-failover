@@ -69,8 +69,9 @@ print(c.get("ui", "port", fallback="8088"))' "$DEST/config.ini" 2>/dev/null || e
 
 # ── راه‌اندازی دوباره ──
 if command -v systemctl >/dev/null && [[ -d /run/systemd/system ]] && systemctl show-environment >/dev/null 2>&1; then
-  install -m 644 "$SRC/systemd/xui-failover.service" /etc/systemd/system/xui-failover.service
-  install -m 644 "$SRC/systemd/xui-failover-ui.service" /etc/systemd/system/xui-failover-ui.service
+  sed "s|/etc/xui-failover|$DEST|g" "$SRC/systemd/xui-failover.service" > /etc/systemd/system/xui-failover.service
+  sed "s|/etc/xui-failover|$DEST|g" "$SRC/systemd/xui-failover-ui.service" > /etc/systemd/system/xui-failover-ui.service
+  chmod 644 /etc/systemd/system/xui-failover.service /etc/systemd/system/xui-failover-ui.service
   systemctl daemon-reload
   systemctl restart xui-failover.service xui-failover-ui.service 2>/dev/null || true
   ok "سرویس‌ها ری‌استارت شدند (systemd)"

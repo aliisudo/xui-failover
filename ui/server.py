@@ -13,10 +13,8 @@ from __future__ import annotations
 
 import argparse
 import copy
-import errno
 import json
 import os
-import re
 import secrets
 import signal
 import socketserver
@@ -224,7 +222,6 @@ def engine_start() -> tuple[bool, str]:
 
 
 def _engine_start() -> tuple[bool, str]:
-    cfg = XF.Cfg(CURRENT_CONFIG)
     if service_state(ENGINE_SERVICE).get("available"):
         return systemctl("start", ENGINE_SERVICE)
     pid = _read_pid()
@@ -902,7 +899,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _ping_outbound(self):
         body = self._body()
         tag = str(body.get("tag", "")).strip()
-        cfg = self._cfg()
         src, tpl, api, label = self._panel_template()
         if tpl is None or api is None:
             raise ApiError("برای پینگ، اتصال به پنل لازم است", 409)

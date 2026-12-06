@@ -167,6 +167,36 @@ def main():
     finally:
         RT.stop_xray()
 
+
+    # ۹) تحلیل لینک‌های اشتراک
+    import base64 as _b64
+    sp = X.parse_share_link("vless://11111111-1111-1111-1111-111111111111@a.example:443"
+                            "?security=reality&pbk=PK&sid=ab&sni=s.example&type=grpc"
+                            "&serviceName=svc#tag1")
+    check("لینک vless/reality", sp["protocol"] == "vless" and sp["security"] == "reality"
+          and sp["public_key"] == "PK" and sp["service_name"] == "svc" and sp["tag"] == "tag1", sp)
+
+    sp = X.parse_share_link("trojan://pass123@t.example:8443?security=tls&sni=t.example&type=ws&path=%2Fws#t2")
+    check("لینک trojan", sp["protocol"] == "trojan" and sp["password"] == "pass123"
+          and sp["network"] == "ws" and sp["path"] == "/ws", sp)
+
+    ss_ui = _b64.urlsafe_b64encode(b"aes-256-gcm:secret").decode().rstrip("=")
+    sp = X.parse_share_link(f"ss://{ss_ui}@s.example:8388#ss1")
+    check("لینک shadowsocks", sp["protocol"] == "shadowsocks" and sp["method"] == "aes-256-gcm"
+          and sp["password"] == "secret" and sp["server"] == "s.example", sp)
+
+    vm = {"v": "2", "ps": "vm1", "add": "v.example", "port": "443", "id": "u1",
+          "net": "ws", "path": "/p", "tls": "tls", "sni": "v.example"}
+    vm_ui = _b64.urlsafe_b64encode(json.dumps(vm).encode()).decode().rstrip("=")
+    sp = X.parse_share_link("vmess://" + vm_ui)
+    check("لینک vmess", sp["protocol"] == "vmess" and sp["server"] == "v.example"
+          and sp["tag"] == "vm1" and sp["security"] == "tls", sp)
+
+    try:
+        X.parse_share_link("http://example.com/x")
+        check("لینک ناشناخته خطا می‌دهد", False)
+    except ValueError:
+        check("لینک ناشناخته خطا می‌دهد", True)
     print()
     if FAILS:
         print(f"{len(FAILS)} آزمون شکست خورد: " + "، ".join(FAILS))
