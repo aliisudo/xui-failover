@@ -17,6 +17,7 @@ TELEGRAM="ali_sudo_of"
 INSTAGRAM="ali_sudo"
 VERSION="1.0"
 
+ORIG_ARGS=("$@")
 ASSUME_YES=0
 DO_SERVICE=1
 UI_PORT=""
@@ -105,7 +106,7 @@ if [[ ! -f "$SRC/xui_failover.py" || ! -f "$SRC/ui/server.py" || ! -f "$SRC/conf
   [[ -z "$DIR" && -f "$TMP/install.sh" ]] && DIR="$TMP"
   [[ -n "$DIR" && -f "$DIR/install.sh" ]] || { echo "ساختار مخزن نامعتبر است"; exit 1; }
   echo "مخزن دریافت شد؛ ادامه‌ی نصب..."
-  XF_BOOTSTRAPPED=1 bash "$DIR/install.sh" "$@"
+  XF_BOOTSTRAPPED=1 bash "$DIR/install.sh" "${ORIG_ARGS[@]}"
   exit $?
 fi
 
