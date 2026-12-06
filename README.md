@@ -33,7 +33,13 @@
 ## نصب یک‌خطی (نصب‌کننده خودش مخزن را می‌آورد)
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/aliisudo/xui-failover/main/install.sh)
+bash <(curl -fsSL https://cdn.jsdelivr.net/gh/aliisudo/xui-failover@main/install.sh)
+```
+
+یا از خود گیت‌هاب:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/aliisudo/xui-failover/main/install.sh)
 ```
 
 اگر مخزن خصوصی باشد، اسکریپت را با توکن بگیرید و اجرا کنید:
