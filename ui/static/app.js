@@ -443,6 +443,15 @@ async function loadOutbounds() {
     fill($("#ob-primary"), ob.primary);
     fill($("#ob-backup"), ob.backup);
 
+    const stEl = $("#ob-panel-state");
+    if (stEl) {
+      const pa = ob.panel_active;
+      const cur = pa === "primary" ? ("اصلی — " + (ob.primary || ""))
+        : pa === "backup" ? ("زاپاس — " + (ob.backup || ""))
+        : "هیچ‌کدام (هیچ قانونی وصل نیست)";
+      stEl.textContent = "پنل الان روی: " + cur;
+    }
+
     $("#ob-rules").innerHTML = (ob.rules || []).length
       ? ob.rules.map((r) => {
           const tgtOb = byTag[r.outbound];

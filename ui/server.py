@@ -715,8 +715,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "is_backup": ob.get("tag") == (pairs[0][1] if pairs else ""),
             })
         rules = list(((tpl or {}).get("routing") or {}).get("rules") or [])
+        prim = pairs[0][0] if pairs else ""
+        back = pairs[0][1] if pairs else ""
+        panel_active = "none"
+        for r in rules:
+            if r.get("outboundTag") == prim:
+                panel_active = "primary"
+                break
+            if r.get("outboundTag") == back:
+                panel_active = "backup"
         return {
             "source": src,
+            "panel_active": panel_active,
             "source_label": label,
             "template": bool(tpl),
             "tags": tags,
@@ -1021,6 +1031,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             tpl = copy.deepcopy(tpl)
             targets = {t for t in (old_tags | {backup}) if t and t != primary}
             mapping = [(t, primary) for t in targets]
+            _rules_list = XF._rules(tpl)
+            on_primary = sum(1 for r in _rules_list if r.get("outboundTag") == primary)
             changed = XF.remap(tpl, mapping, cfg) if mapping else 0
             ok, vmsg = XF.validate_template(tpl, cfg.s("panel", "xray_bin", ""), XF.LOG)
             if not ok:
@@ -1031,11 +1043,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if api.save_template(text):
                     api.restart_xray()
                     TPL_CACHE.update({"t": 0.0, "data": None})
-                    msg = f"ذخیره شد و {changed} قانون روی پنل به «{primary}» ست شد"
+                    msg = f"ذخیره شد و {changed} قانون روی پنل به «{primary}» ست شد؛ ایکس‌ری ری‌استارت شد"
                 else:
                     msg = "ذخیره شد؛ ولی نوشتن روی پنل ناموفق بود"
+            elif on_primary:
+                msg = f"ذخیره شد؛ پنل از قبل روی «{primary}» بود و تغییری لازم نبود"
             else:
-                msg = "ذخیره شد؛ قانونی روی پنل نبود که عوض شود"
+                msg = "ذخیره شد؛ هیچ قانونی به این دو اوت‌باند وصل نبود که تغییر کند"
         except Exception as e:
             msg = f"ذخیره شد؛ ولی اعمال روی پنل انجام نشد: {e}"
         return self._json({"ok": True, "changed": changed, "message": msg})
