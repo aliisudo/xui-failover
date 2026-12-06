@@ -86,9 +86,14 @@ TEMPLATE = {
          "settings": {"address": "1.1.1.1", "port": 443, "id": "u", "encryption": "none"}},
         {"tag": "out-b", "protocol": "vless",
          "settings": {"address": "2.2.2.2", "port": 443, "id": "u", "encryption": "none"}},
+        {"tag": "out-third", "protocol": "vless",
+         "settings": {"address": "3.3.3.3", "port": 443, "id": "u", "encryption": "none"}},
+        {"tag": "direct", "protocol": "freedom", "settings": {}},
     ],
     "routing": {"rules": [
         {"type": "field", "inboundTag": ["in-1"], "outboundTag": "out-a"},
+        {"type": "field", "inboundTag": ["in-3"], "outboundTag": "out-third"},
+        {"type": "field", "inboundTag": ["in-9"], "outboundTag": "direct"},
     ]},
 }
 
@@ -147,7 +152,9 @@ level = info
     dt = time.time() - t0
     check("سوییچ به زاپاس پس از قطعی", switched, f"{dt:.1f}s")
     rules = [r.get("outboundTag") for r in FakePanel.template["routing"]["rules"]]
-    check("قانون در پنل به زاپاس تغییر کرد", rules == ["out-b"], rules)
+    check("قانون اصلی در پنل به زاپاس تغییر کرد", rules[0] == "out-b", rules)
+    check("قانون کانفیگ تازه هم به زاپاس رفت", rules[1] == "out-b", rules)
+    check("قانون direct دست‌نخورده ماند", rules[2] == "direct", rules)
     check("قانون در زمان درست سوییچ شد (۲ ثانیه ±)", 1.5 <= dt <= 6, f"{dt:.1f}s")
 
     # ۲) برگرداندن اوت‌باند اصلی
@@ -163,7 +170,8 @@ level = info
     dt2 = time.time() - t0
     check("برگشت به اصلی پس از سالم شدن", back, f"{dt2:.1f}s")
     rules = [r.get("outboundTag") for r in FakePanel.template["routing"]["rules"]]
-    check("قانون به اصلی برگشت", rules == ["out-a"], rules)
+    check("قانون به اصلی برگشت", rules[0] == "out-a", rules)
+    check("کانفیگ تازه هم به اصلی برگشت", rules[1] == "out-a", rules)
     check("پنل ری‌استارت شد", FakePanel.calls["restart"] >= 2, FakePanel.calls)
 
     # ۳) پایداری: قطعی کوتاه نباید سوییچ کند

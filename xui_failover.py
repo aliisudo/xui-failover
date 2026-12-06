@@ -214,6 +214,7 @@ SCHEMA: list[tuple[str, str, list[tuple]]] = [
         ("map", "str", "", "a:a2, b:b2 — خالی یعنی همان دو تای بالا.", True, None),
         ("switch_mode", "choice", "remap", "remap: تغییر مقصد قانون‌ها · body: عوض‌کردن بدنه.", True, ["remap", "body"]),
         ("alarm_on_both_down", "bool", "true", "", True, None),
+        ("adopt_all", "bool", "true", "همه‌ی قانون‌ها (کانفیگ‌های تازه‌ی پنل) هم با سوییچ جابجا شوند.", False, None),
     ]),
     ("logging", "گزارش", [
         ("file", "str", "/var/log/xui-failover.log", "", False, None),
@@ -709,6 +710,29 @@ def remap(tpl: dict, pairs: list[tuple[str, str]], cfg: Cfg) -> int:
             r["outboundTag"] = to[tag]
             count += 1
     return count
+
+
+SPECIAL_PROTOCOLS = {"freedom", "blackhole", "dns", "loopback"}
+
+
+def proxy_tags(tpl: dict) -> list[str]:
+    """تگ اوت‌باندهایی که واقعاً پروکسی‌اند (نه freedom/blackhole/dns)."""
+    out = []
+    for o in tpl.get("outbounds") or []:
+        tag = o.get("tag")
+        proto = str(o.get("protocol") or "").lower()
+        if tag and proto not in SPECIAL_PROTOCOLS:
+            out.append(tag)
+    return out
+
+
+def managed_tags(tpl: dict, cfg: "Cfg") -> list[str]:
+    """تگ‌هایی که هنگام سوییچ باید به مقصد فعال منتقل شوند."""
+    pairs = cfg.pairs()
+    tags = {t for p in pairs for t in p if t}
+    if cfg.b("failover", "adopt_all", True):
+        tags.update(proxy_tags(tpl))
+    return sorted(tags)
 
 
 def body_swap(tpl: dict, pair: tuple[str, str]) -> dict | None:
@@ -1530,8 +1554,8 @@ class Engine:
                 self.state["body_snapshot"] = None
             applied = 1
         else:
-            mapping = [(a, b) for a, b in self.pairs] if target == "backup" else \
-                      [(b, a) for a, b in self.pairs]
+            target_tag = self.pairs[0][1] if target == "backup" else self.pairs[0][0]
+            mapping = [(t, target_tag) for t in managed_tags(tpl, self.cfg) if t != target_tag]
             applied = remap(tpl, mapping, self.cfg)
             if applied == 0:
                 self.log.error("هیچ قانونی به اوت‌باند مبدأ اشاره نکرد؛ سوییچ انجام نشد")
@@ -1844,8 +1868,8 @@ class RemoteEngine:
         except Exception as e:
             self.log.error("خواندن قالب پنل ناموفق: %s", e)
             return False
-        mapping = ([(a, b) for a, b in self.pairs] if target == "backup"
-                   else [(b, a) for a, b in self.pairs])
+        target_tag = self.pairs[0][1] if target == "backup" else self.pairs[0][0]
+        mapping = [(t, target_tag) for t in managed_tags(tpl, self.cfg) if t != target_tag]
         changed = remap(tpl, mapping, self.cfg)
         if changed == 0:
             self.log.error("قانونی که به این اوت‌باند اشاره کند در پنل نبود")

@@ -503,7 +503,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 ep = XF.outbound_endpoint(ob)
                 if ob.get("tag") and ep:
                     addr[ob["tag"]] = f"{ep[0]}:{ep[1]}"
-            ptags = {t for p in pairs for t in p}
+            ptags = set(XF.managed_tags(_tpl or {}, cfg))
             pair_rules = sum(1 for r in (XF._rules(_tpl) if _tpl else [])
                              if r.get("outboundTag") in ptags)
         except Exception:
@@ -708,6 +708,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         tags = [ob.get("tag") for ob in ((tpl or {}).get("outbounds") or []) if ob.get("tag")]
         pairs = cfg.pairs()
         pair_tags = {t for p in pairs for t in p}
+        managed = set(XF.managed_tags(tpl or {}, cfg))
         obs = []
         for ob in ((tpl or {}).get("outbounds") or []):
             ep = XF.outbound_endpoint(ob)
@@ -738,7 +739,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "outbounds": obs,
             "rules": [self._rule_view(r, i) for i, r in enumerate(rules)][:300],
             "rules_count": len(rules),
-            "affected": sum(1 for r in rules if r.get("outboundTag") in pair_tags),
+            "affected": sum(1 for r in rules if r.get("outboundTag") in managed),
+            "managed_tags": sorted(managed),
             "primary": cfg.s("failover", "primary", ""),
             "backup": cfg.s("failover", "backup", ""),
             "mode": cfg.s("failover", "switch_mode", "remap"),
@@ -883,7 +885,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pairs = cfg.pairs()
         if not pairs:
             raise ApiError("اوت‌باند اصلی و زاپاس تعریف نشده", 409)
-        mapping = [(a, b) for a, b in pairs] if target == "backup" else [(b, a) for a, b in pairs]
+        target_tag = pairs[0][1] if target == "backup" else pairs[0][0]
+        mapping = [(t, target_tag) for t in XF.managed_tags(tpl, cfg) if t != target_tag]
         changed = XF.remap(tpl, mapping, cfg)
         if changed == 0:
             raise ApiError("در پنل، قانونی به این اوت‌باند اشاره نمی‌کند", 409)
@@ -1033,7 +1036,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json({"ok": True, "changed": 0,
                                    "message": "ذخیره شد؛ پنل در دسترس نبود و روی آن اعمال نشد"})
             tpl = copy.deepcopy(tpl)
-            targets = {t for t in (old_tags | {backup}) if t and t != primary}
+            targets = {t for t in XF.managed_tags(tpl, cfg) if t and t != primary}
             mapping = [(t, primary) for t in targets]
             _rules_list = XF._rules(tpl)
             on_primary = sum(1 for r in _rules_list if r.get("outboundTag") == primary)
