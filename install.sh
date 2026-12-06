@@ -208,6 +208,7 @@ install -m 644 "$SRC/ui/static/index.html" "$DEST/ui/static/index.html"
 install -m 644 "$SRC/ui/static/style.css" "$DEST/ui/static/style.css"
 install -m 644 "$SRC/ui/static/app.js" "$DEST/ui/static/app.js"
 install -m 644 "$SRC/README.md" "$DEST/README.md"
+install -m 750 "$SRC/update.sh" "$DEST/update.sh" 2>/dev/null || true
 install -m 600 "$SRC/config.ini.example" "$DEST/config.ini.example"
 ok "هسته، رابط و راهنما کپی شدند"
 
