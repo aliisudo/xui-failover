@@ -60,6 +60,12 @@ install -m 644 "$SRC/README.md" "$DEST/README.md" 2>/dev/null || true
 install -m 600 "$SRC/config.ini.example" "$DEST/config.ini.example"
 ok "کدها به‌روز شد (نسخه‌ی مخزن ${V_NEW}) — config.ini دست‌نخورده ماند"
 
+# ── مهاجرت: حالت محلی بازنشسته شد ──
+if grep -qE '^mode[[:space:]]*=[[:space:]]*local' "$DEST/config.ini" 2>/dev/null; then
+  sed -i 's/^mode[[:space:]]*=[[:space:]]*local/mode = panel/' "$DEST/config.ini"
+  ok "حالت محلی به «پنل» تبدیل شد"
+fi
+
 # ── درگاه رابط ──
 UI_PORT="$("$PY_BIN" -c 'import configparser,sys
 c = configparser.RawConfigParser()
@@ -68,6 +74,15 @@ print(c.get("ui", "port", fallback="8088"))' "$DEST/config.ini" 2>/dev/null || e
 [[ -n "$UI_PORT" ]] || UI_PORT=8088
 
 # ── راه‌اندازی دوباره ──
+# نسخه‌های دستی قبلی را ببند تا فقط یک نسخه بماند
+for f in ui.pid engine.pid; do
+  if [[ -f "$DEST/$f" ]]; then
+    _p="$(cat "$DEST/$f" 2>/dev/null || true)"
+    if [[ -n "$_p" ]] && kill -0 "$_p" 2>/dev/null; then kill "$_p" 2>/dev/null || true; fi
+    rm -f "$DEST/$f"
+  fi
+done
+
 if command -v systemctl >/dev/null && [[ -d /run/systemd/system ]] && systemctl show-environment >/dev/null 2>&1; then
   sed "s|/etc/xui-failover|$DEST|g" "$SRC/systemd/xui-failover.service" > /etc/systemd/system/xui-failover.service
   sed "s|/etc/xui-failover|$DEST|g" "$SRC/systemd/xui-failover-ui.service" > /etc/systemd/system/xui-failover-ui.service

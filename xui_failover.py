@@ -180,7 +180,7 @@ SCHEMA: list[tuple[str, str, list[tuple]]] = [
         ("password", "secret", "", "خالی = خواندن از متغیر محیطی.", False, None),
         ("password_env", "str", "XUI_PASSWORD", "", True, None),
         ("timeout", "int", "10", "", False, None),
-        ("mode", "choice", "panel", "panel: مدیریت از راه ای‌پی‌آی پنل (دور). local: روی خود سرور پنل.", False, ["panel", "local"]),
+        ("mode", "choice", "panel", "مدیریت همیشه از راه ای‌پی‌آی پنل (حالت محلی حذف شد).", False, ["panel"]),
         ("save_mode", "choice", "auto", "auto: اول ای‌پی‌آی، بعد دیتابیس.", False, ["auto", "api", "db"]),
         ("db_path", "str", "/etc/x-ui/x-ui.db", "", True, None),
         ("xray_config", "str", "/usr/local/x-ui/bin/config.json", "", True, None),
@@ -1995,11 +1995,35 @@ def setup_logging(cfg: Cfg | None, level: str = "info") -> None:
                 LOG.warning("فایل گزارش باز نشد (%s): %s", path, e)
 
 
+def lock_path(cfg: "Cfg") -> str:
+    return os.path.join(cfg.s("state", "dir", "/var/lib/xui-failover"), "lock")
+
+
+def pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except Exception:
+        return False
+
+
+def lock_holder(cfg: "Cfg") -> int | None:
+    """شماره‌ی نگهبانی که قفل را در دست دارد (اگر زنده باشد)."""
+    try:
+        with open(lock_path(cfg), "r", encoding="utf-8") as f:
+            pid = int((f.read().strip() or "0"))
+    except Exception:
+        return None
+    if pid and pid != os.getpid() and pid_alive(pid):
+        return pid
+    return None
+
+
 def acquire_lock(cfg: Cfg):
     d = cfg.s("state", "dir", "/var/lib/xui-failover")
     try:
         os.makedirs(d, exist_ok=True)
-        f = open(os.path.join(d, "lock"), "w")
+        f = open(lock_path(cfg), "w")
     except Exception:
         return None
     try:
@@ -2007,6 +2031,11 @@ def acquire_lock(cfg: Cfg):
     except OSError:
         f.close()
         return None
+    try:
+        f.write(str(os.getpid()))
+        f.flush()
+    except Exception:
+        pass
     return f
 
 
@@ -2048,8 +2077,9 @@ def check_env(cfg: Cfg, eng: Engine) -> list[tuple[bool, str]]:
 
 
 def make_engine(cfg: "Cfg", dry_run: bool = False):
-    if cfg.s("panel", "mode", "panel") == "local":
-        return Engine(cfg, dry_run=dry_run)
+    """همیشه از راه ای‌پی‌آی پنل؛ حالت محلی بازنشسته شد."""
+    if cfg.s("panel", "mode", "panel").lower() == "local":
+        LOG.warning("حالت محلی بازنشسته شده؛ از حالت پنل استفاده می‌شود")
     return RemoteEngine(cfg)
 
 
@@ -2065,9 +2095,12 @@ def run_loop(config_path: str, cfg: "Cfg", interval: int) -> int:
             continue
         lock = acquire_lock(cfg)
         if lock is None:
-            LOG.warning("نسخه‌ی دیگری از نگهبان در حال اجراست؛ ۳۰ ثانیه بعد دوباره")
-            time.sleep(30)
-            continue
+            holder = lock_holder(cfg)
+            if holder:
+                LOG.warning("نگهبان دیگری (شماره %s) در حال اجراست؛ این نسخه اجرا نمی‌شود", holder)
+            else:
+                LOG.warning("قفل نگهبان در اختیار فرآیند دیگری است؛ این نسخه اجرا نمی‌شود")
+            return 0
         LOG.info("شروع حلقه‌ی بررسی؛ فاصله %s ثانیه", interval)
         try:
             while True:

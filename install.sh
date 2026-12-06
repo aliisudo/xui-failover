@@ -238,6 +238,7 @@ if keep and os.path.exists(path):
         vals["panel"]["username"] = os.environ["XF_PANEL_USER"]
     if os.environ.get("XF_PANEL_PASS"):
         vals["panel"]["password"] = os.environ["XF_PANEL_PASS"]
+    vals["panel"]["mode"] = "panel"  # حالت محلی بازنشسته شد
     if not vals["ui"].get("password"):
         vals["ui"]["password"] = secrets.token_urlsafe(9)
 else:
@@ -248,7 +249,7 @@ else:
     vals["panel"]["url"] = os.environ["XF_PANEL_URL"]
     vals["panel"]["username"] = os.environ["XF_PANEL_USER"]
     vals["panel"]["password"] = os.environ["XF_PANEL_PASS"]
-    vals["panel"]["mode"] = "local" if os.environ.get("XF_HAVE_XUI") == "1" else "panel"
+    vals["panel"]["mode"] = "panel"
 
 X.atomic_write(path, X.render_config_text(vals, {}), 0o600)
 print("ساخته شد:", path)
@@ -264,6 +265,14 @@ if [[ $DO_SERVICE -eq 1 && $HAVE_SYSTEMD -eq 1 ]]; then
   chmod 644 "$UNIT_ENGINE" "$UNIT_UI"
   systemctl daemon-reload
   systemctl enable xui-failover.service xui-failover-ui.service >/dev/null 2>&1 || true
+  # نسخه‌های دستی قبلی را ببند تا فقط یک نسخه بماند
+  for f in "$DEST/ui.pid" "$DEST/engine.pid"; do
+    if [[ -f "$f" ]]; then
+      p="$(cat "$f" 2>/dev/null || true)"
+      [[ -n "$p" ]] && kill "$p" 2>/dev/null || true
+      rm -f "$f"
+    fi
+  done
   ok "سرویس نگهبان و رابط نصب و فعال شدند (systemd)"
 else
   warn "سرویس systemd نصب نشد؛ اجرا به‌صورت فرآیند مستقیم"

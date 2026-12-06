@@ -189,6 +189,35 @@ def _alive(pid: int | None) -> bool:
         return False
 
 
+def _kill_stray_engine() -> str:
+    """اگر نسخه‌ی مستقیم (بدون systemd) از قبل روشن است، ببندش."""
+    pid = _read_pid()
+    if not _alive(pid):
+        try:
+            os.unlink(_pid_path())
+        except OSError:
+            pass
+        return ""
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return ""
+    for _ in range(30):
+        if not _alive(pid):
+            break
+        time.sleep(0.1)
+    if _alive(pid):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        os.unlink(_pid_path())
+    except OSError:
+        pass
+    return f"نسخه‌ی مستقیم قبلی (شماره {pid}) بسته شد"
+
+
 def _engine_out_tail(n: int = 8) -> str:
     try:
         with open(os.path.join(_state_dir(), "engine.out"), "rb") as f:
@@ -223,7 +252,11 @@ def engine_start() -> tuple[bool, str]:
 
 def _engine_start() -> tuple[bool, str]:
     if service_state(ENGINE_SERVICE).get("available"):
-        return systemctl("start", ENGINE_SERVICE)
+        note = _kill_stray_engine()
+        ok, msg = systemctl("start", ENGINE_SERVICE)
+        if note:
+            msg = (msg + " · " + note).strip(" ·")
+        return ok, msg
     pid = _read_pid()
     if _alive(pid):
         return True, "از قبل روشن است"
@@ -243,7 +276,11 @@ def _engine_start() -> tuple[bool, str]:
 
 def engine_stop() -> tuple[bool, str]:
     if service_state(ENGINE_SERVICE).get("available"):
-        return systemctl("stop", ENGINE_SERVICE)
+        ok, msg = systemctl("stop", ENGINE_SERVICE)
+        note = _kill_stray_engine()
+        if note:
+            msg = (msg + " · " + note).strip(" ·")
+        return ok, msg
     pid = _read_pid()
     if not _alive(pid):
         try:
@@ -539,14 +576,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "service": engine_state(),
             "ui_service": service_state(UI_SERVICE),
         }
-        if st.get("template") and cfg.s("panel", "mode", "panel") == "local":
-            try:
-                data["probe_inbounds"] = {
-                    "active": bool(eng.db.probe_inbounds([cfg.s("check", "probe_inbound", "")])),
-                    "primary": bool(eng.db.probe_inbounds([cfg.s("check", "probe_primary_inbound", "")])),
-                }
-            except Exception:
-                data["probe_inbounds"] = {}
         return data
 
     # ------------------------------------------------------------------

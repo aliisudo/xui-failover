@@ -10,7 +10,7 @@ StandardError=append:/var/log/xui-failover-ui.log
 Type=simple
 User=root
 ExecStart=/usr/bin/python3 /etc/xui-failover/ui/server.py --config /etc/xui-failover/config.ini
-Restart=always
+Restart=on-failure
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
 
