@@ -85,9 +85,17 @@ def service_state(name: str) -> dict:
         lines = [l.strip() for l in st.splitlines() if l.strip()]
         detail = "\n".join(lines[-6:])[:900]
     low = state.lower()
+    unit_missing = False
+    if state != "active":
+        ok_cat, cat_out = systemctl("cat", name)
+        if not ok_cat and ("no files found" in cat_out.lower()
+                           or "not found" in cat_out.lower()
+                           or "could not find" in cat_out.lower()):
+            unit_missing = True
+            if not detail:
+                detail = "یونیت سرویس نصب نشده است (نصب‌کننده آن را نساخته)"
     unavailable = (state in ("", "unknown") or "failed to connect" in low
-                   or "system has not been booted" in low or "not found" in low
-                   or "no such file" in low)
+                   or "system has not been booted" in low or unit_missing)
     return {"name": name, "active": state == "active",
             "state": ("نامشخص" if unavailable else state), "enabled": enabled,
             "detail": detail, "available": not unavailable}

@@ -68,7 +68,7 @@ print(c.get("ui", "port", fallback="8088"))' "$DEST/config.ini" 2>/dev/null || e
 [[ -n "$UI_PORT" ]] || UI_PORT=8088
 
 # ── راه‌اندازی دوباره ──
-if command -v systemctl >/dev/null && systemctl is-system-running >/dev/null 2>&1; then
+if command -v systemctl >/dev/null && [[ -d /run/systemd/system ]] && systemctl show-environment >/dev/null 2>&1; then
   install -m 644 "$SRC/systemd/xui-failover.service" /etc/systemd/system/xui-failover.service
   install -m 644 "$SRC/systemd/xui-failover-ui.service" /etc/systemd/system/xui-failover-ui.service
   systemctl daemon-reload

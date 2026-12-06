@@ -148,7 +148,7 @@ else
   warn "پنل ۳x-ui روی این سرور نیست → حالت «از راه پنل» (API) استفاده می‌شود"
   HAVE_XUI=0
 fi
-if command -v systemctl >/dev/null && systemctl is-system-running >/dev/null 2>&1; then
+if command -v systemctl >/dev/null && [[ -d /run/systemd/system ]] && systemctl show-environment >/dev/null 2>&1; then
   ok "systemd در دسترس است (سرویس دائمی)"
   HAVE_SYSTEMD=1
 else
